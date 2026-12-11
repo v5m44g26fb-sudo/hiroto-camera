@@ -49,6 +49,7 @@
   #ovName { color:#eaffef; font-size:15px; margin-bottom:10px; letter-spacing:.06em; }
   #ovMedia video, #ovMedia img { max-width:96vw; max-height:76vh; border:1px solid #2e7d46; border-radius:6px; }
   #ovCap { color:#b9cec0; font-size:13px; margin-top:10px; }
+  #ovClose { position:relative; z-index:30; padding:12px 34px; font-size:15px; }
   #ovClose { margin-top:14px; background:#123d20; color:#57ff8a; border:1px solid #2e7d46; border-radius:6px; padding:9px 26px; font-size:14px; cursor:pointer; }
   footer { padding:10px 12px 18px; font-size:11px; color:#5f7263; }
 </style>
@@ -149,6 +150,7 @@ function attemptPlay(video, attempt = 0){
   video.loop = true;
   video.preload = 'auto';
   playAttempts.set(video, attempt);
+  if (!video.paused && !video.ended) return;
 
   let result;
   try {
@@ -177,7 +179,7 @@ function configureVideos(root = document){
 
 function kickAllVideos(){
   if (document.visibilityState === 'hidden') return;
-  configureVideos(document);
+  configureVideos(grid);
 }
 
 function jstNow(){
@@ -254,6 +256,8 @@ function openOv(cam, ds){
   configureVideos(document.getElementById('ovMedia'));
 }
 document.getElementById('ovClose').addEventListener('click', () => {
+  const ovv = document.querySelector('#ovMedia video');
+  if (ovv) { try { ovv.pause(); } catch (e) {} }
   ov.classList.remove('show');
   document.getElementById('ovMedia').innerHTML = '';
 });
