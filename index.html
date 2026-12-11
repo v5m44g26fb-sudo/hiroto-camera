@@ -26,6 +26,17 @@
   .badge.off { background:#161616; color:#8a978d; border:1px solid #333; }
   .media { position:relative; aspect-ratio:4/3; background:#000; }
   .media video, .media img { width:100%; height:100%; object-fit:cover; display:block; }
+  video { background:#000; }
+  video::-webkit-media-controls,
+  video::-webkit-media-controls-enclosure,
+  video::-webkit-media-controls-panel { display:none !important; }
+  video::-webkit-media-controls-start-playback-button {
+    display:none !important;
+    -webkit-appearance:none;
+    appearance:none;
+    opacity:0 !important;
+    pointer-events:none !important;
+  }
   .ts { position:absolute; right:6px; bottom:5px; font-family:ui-monospace,Menlo,monospace; font-size:10px; color:#cfe; text-shadow:0 1px 3px #000; }
   .cap { padding:5px 8px 7px; font-size:12px; color:#b9cec0; min-height:30px; }
   .cap .who { color:#57ff8a; }
@@ -101,6 +112,52 @@ function maronVid(cam, si){
 const grid = document.getElementById('grid');
 const statusEl = document.getElementById('status');
 let curSlot = -1;
+const playAttempts = new WeakMap();
+
+function attemptPlay(video, attempt = 0){
+  if (!video || !video.isConnected) return;
+  video.controls = false;
+  video.removeAttribute('controls');
+  video.muted = true;
+  video.defaultMuted = true;
+  video.setAttribute('muted', '');
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  video.autoplay = true;
+  video.loop = true;
+  video.preload = 'auto';
+  playAttempts.set(video, attempt);
+
+  let result;
+  try {
+    result = video.play();
+  } catch (e) {
+    result = Promise.reject(e);
+  }
+  if (result && typeof result.catch === 'function') {
+    result.catch(() => {
+      if (!video.isConnected || attempt >= 6) return;
+      const delay = Math.min(250 * (attempt + 1), 1500);
+      setTimeout(() => attemptPlay(video, attempt + 1), delay);
+    });
+  }
+}
+
+function configureVideos(root = document){
+  root.querySelectorAll('video').forEach(video => {
+    if (!playAttempts.has(video)) {
+      video.addEventListener('loadedmetadata', () => attemptPlay(video));
+      video.addEventListener('canplay', () => attemptPlay(video));
+    }
+    attemptPlay(video);
+  });
+}
+
+function kickAllVideos(){
+  if (document.visibilityState === 'hidden') return;
+  configureVideos(document);
+}
 
 function jstNow(){
   return new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tokyo'}));
@@ -154,6 +211,7 @@ function render(){
     tile.addEventListener('click', () => openOv(cam, tile.dataset));
     grid.appendChild(tile);
   });
+  configureVideos(grid);
   tickClock();
 }
 
@@ -169,15 +227,23 @@ function openOv(cam, ds){
   document.getElementById('ovName').textContent = cam.id + ' ' + cam.name;
   document.getElementById('ovCap').textContent = ds.cap || '';
   document.getElementById('ovMedia').innerHTML = ds.vid
-    ? '<video src="assets/' + ds.vid + '.mp4" poster="assets/' + ds.vid + '.jpg" autoplay muted loop playsinline></video>'
+    ? '<video src="assets/' + ds.vid + '.mp4" poster="assets/' + ds.vid + '.jpg" autoplay muted loop playsinline preload="auto"></video>'
     : '<img src="' + ds.img + '" alt="">';
   ov.classList.add('show');
+  configureVideos(document.getElementById('ovMedia'));
 }
 document.getElementById('ovClose').addEventListener('click', () => {
   ov.classList.remove('show');
   document.getElementById('ovMedia').innerHTML = '';
 });
 ov.addEventListener('click', e => { if (e.target === ov) document.getElementById('ovClose').click(); });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') kickAllVideos();
+});
+window.addEventListener('pageshow', kickAllVideos);
+window.addEventListener('pointerdown', kickAllVideos, { passive:true });
+window.addEventListener('touchstart', kickAllVideos, { passive:true });
 
 render();
 setInterval(tickClock, 1000);   // 時計は毎秒、30分枠の再判定も毎秒チェック（変化時のみ再描画）
