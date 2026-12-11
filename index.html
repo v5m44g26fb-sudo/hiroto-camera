@@ -128,9 +128,10 @@ sndBtn.addEventListener('click', () => {
   soundOn = !soundOn;
   sndBtn.textContent = soundOn ? '音声 ON' : '音声 OFF';
   document.querySelectorAll('video').forEach(v => {
-    v.muted = !soundOn;
-    v.defaultMuted = !soundOn;
-    if (soundOn) { v.removeAttribute('muted'); v.volume = 1; v.play().catch(() => {}); }
+    const un = soundOn && v.dataset.main === '1';
+    v.muted = !un;
+    v.defaultMuted = !un;
+    if (un) { v.removeAttribute('muted'); v.volume = 1; v.play().catch(() => {}); }
     else { v.setAttribute('muted', ''); }
   });
 });
@@ -139,9 +140,10 @@ function attemptPlay(video, attempt = 0){
   if (!video || !video.isConnected) return;
   video.controls = false;
   video.removeAttribute('controls');
-  video.muted = !soundOn;
-  video.defaultMuted = !soundOn;
-  if (soundOn) { video.removeAttribute('muted'); video.volume = 1; }
+  const un = soundOn && video.dataset.main === '1';
+  video.muted = !un;
+  video.defaultMuted = !un;
+  if (un) { video.removeAttribute('muted'); video.volume = 1; }
   else { video.setAttribute('muted', ''); }
   video.playsInline = true;
   video.setAttribute('playsinline', '');
@@ -211,7 +213,7 @@ function render(){
     let media = '', cap = '', live = false;
     if (i === hc) {
       live = true;
-      media = '<video src="assets/' + hv + '.mp4" poster="assets/' + hv + '.jpg" autoplay muted loop playsinline preload="auto"></video>';
+      media = '<video data-main="1" src="assets/' + hv + '.mp4" poster="assets/' + hv + '.jpg" autoplay muted loop playsinline preload="auto"></video>';
       cap = '<span class="who">大翔</span>：' + hl + (mc === i ? '（マロンもいる）' : '');
       tile.dataset.vid = hv; tile.dataset.cap = '大翔：' + hl + (mc === i ? '（マロンもいる）' : '');
     } else if (i === mc && maronVid(i, si)) {
@@ -250,7 +252,7 @@ function openOv(cam, ds){
   document.getElementById('ovName').textContent = cam.id + ' ' + cam.name;
   document.getElementById('ovCap').textContent = ds.cap || '';
   document.getElementById('ovMedia').innerHTML = ds.vid
-    ? '<video src="assets/' + ds.vid + '.mp4" poster="assets/' + ds.vid + '.jpg" autoplay muted loop playsinline preload="auto"></video>'
+    ? '<video data-main="1" src="assets/' + ds.vid + '.mp4" poster="assets/' + ds.vid + '.jpg" autoplay muted loop playsinline preload="auto"></video>'
     : '<img src="' + ds.img + '" alt="">';
   ov.classList.add('show');
   configureVideos(document.getElementById('ovMedia'));
