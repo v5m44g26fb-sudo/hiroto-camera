@@ -73,16 +73,16 @@ const H = [
   [3,'vid-sleep','寝起き'],                  [5,'vid-wash','洗面で顔洗ってる'],
   [5,'vid-wash','洗面で歯磨き'],             [1,'vid-cooking','朝ごはん作ってる'],
   [1,'vid-cooking','朝ごはん作ってる'],      [0,'vid-sofa','ソファで朝ごはん食べてる'],
-  [2,'vid-work','ゲーム配信中'],             [0,'vid-sofa','ソファで休憩コーラ'],
+  [2,'vid-streaming','配信中'],             [0,'vid-sofa','ソファで休憩コーラ'],
   [2,'vid-work','ゲーム中'],                 [2,'vid-work','ゲームで対戦中'],
   [2,'vid-work','振り返りでゲーム'],         [2,'vid-work','ゲームの続き'],
   [0,'vid-aftershower','昼シャワー上がり'],  [0,'vid-sofa','ソファでゴロゴロ'],
-  [1,'vid-cooking','昼ごはん作り'],          [0,'vid-sofa','ソファで食べてる'],
+  [1,'vid-cooking','昼ごはん作り'],          [1,'vid-ramen','ラーメン食べてる'],
   [2,'vid-work','ゲームしてる'],             [2,'vid-work','ゲーム中'],
   [0,'vid-sofa','ソファで昼寝'],             [0,'vid-sofa','ソファで昼寝'],
-  [0,'vid-sofa','ソファでだらけてる'],       [1,'vid-cooking','キッチンでおやつ探してる'],
-  [3,'vid-bednight','ベッドでごろごろ'],     [0,'vid-sofa','リビングでスマホ見てる'],
-  [1,'vid-cooking','夕ごはん作り'],          [1,'vid-cooking','皿洗い'],
+  [0,'vid-sofa','ソファでだらけてる'],       [5,'vid-laundry','洗濯物たたんでる'],
+  [3,'vid-bednight','ベッドでごろごろ'],     [4,'vid-market','買い物から帰ってきた'],
+  [1,'vid-cooking','夕ごはん作り'],          [1,'vid-dishes','皿洗い'],
   [0,'vid-sofa','食後にソファ'],             [0,'vid-sofa','ソファで動画見てる'],
   [0,'vid-aftershower','風呂上がりにリビング'], [5,'vid-wash','洗面で歯磨き'],
   [0,'vid-sofa','リビングでだらけてる'],     [2,'vid-work','夜のゲーム配信'],
@@ -92,6 +92,11 @@ const H = [
 // マロン: camIndex  30分きざみ48枠
 const M = [3,3,3,3,3,3,3,3,3,3, 3,0, 0,1, 1,0, 0,0, 0,0, 0,3, 0,1, 0,0, 3,0, 0,3, 0,0, 0,1, 4,0, 1,1, 0,0, 0,0, 0,0, 3,3, 3,3];
 const MVID = { 0:['vid-maron-living','マロンがいる'], 1:['vid-maron-kitchen','マロンがごはん待ち'], 3:['vid-maron-sleep','マロンも寝てる'], 4:['vid-maron-walk','マロンお散歩帰り'] };
+// マロンCAM01の割当表：枠番号が偶数（毎時00分〜）= vid-maron-hug、奇数（毎時30分〜）= vid-maron-living と交互に使う
+function maronVid(cam, si){
+  if (cam === 0) return (si % 2 === 0) ? ['vid-maron-hug','マロンがいる'] : ['vid-maron-living','マロンがいる'];
+  return MVID[cam];
+}
 
 const grid = document.getElementById('grid');
 const statusEl = document.getElementById('status');
@@ -131,7 +136,7 @@ function render(){
       tile.dataset.vid = hv; tile.dataset.cap = '大翔：' + hl + (mc === i ? '（マロンもいる）' : '');
     } else if (i === mc) {
       live = true;
-      const [mv, ml] = MVID[i];
+      const [mv, ml] = maronVid(i, si);
       media = '<video src="assets/' + mv + '.mp4" poster="assets/' + mv + '.jpg" autoplay muted loop playsinline preload="auto"></video>';
       cap = '<span class="who">マロン</span>：' + ml;
       tile.dataset.vid = mv; tile.dataset.cap = 'マロン：' + ml;
