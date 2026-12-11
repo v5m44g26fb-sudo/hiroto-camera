@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大翔 私生活監視カメラ</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#050807; color:#d8e6dc; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
+  header { padding:10px 12px; border-bottom:1px solid #1d2b21; background:#0a0f0b; position:sticky; top:0; z-index:5; }
+  .ttl { display:flex; align-items:center; gap:8px; }
+  .rec { width:10px; height:10px; border-radius:50%; background:#e33; animation:blink 1.2s infinite; }
+  @keyframes blink { 0%,60%{opacity:1} 61%,100%{opacity:.25} }
+  h1 { font-size:16px; letter-spacing:.08em; color:#eaffef; }
+  .clock { margin-left:auto; font-family:ui-monospace,Menlo,monospace; font-size:15px; color:#57ff8a; }
+  .status { margin-top:6px; font-size:13px; line-height:1.7; color:#b9cec0; }
+  .status b { color:#57ff8a; font-weight:600; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:8px; }
+  @media (min-width:760px){ .grid{ grid-template-columns:1fr 1fr 1fr; } }
+  .tile { background:#0a0f0b; border:1px solid #1d2b21; border-radius:6px; overflow:hidden; cursor:pointer; }
+  .tile.live { border-color:#2e7d46; }
+  .bar { display:flex; align-items:center; gap:6px; padding:5px 8px; font-size:12px; }
+  .bar .name { color:#eaffef; letter-spacing:.05em; }
+  .badge { margin-left:auto; font-size:10px; padding:1px 6px; border-radius:3px; font-family:ui-monospace,Menlo,monospace; }
+  .badge.on { background:#123d20; color:#57ff8a; border:1px solid #2e7d46; }
+  .badge.off { background:#161616; color:#8a978d; border:1px solid #333; }
+  .media { position:relative; aspect-ratio:4/3; background:#000; }
+  .media video, .media img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ts { position:absolute; right:6px; bottom:5px; font-family:ui-monospace,Menlo,monospace; font-size:10px; color:#cfe; text-shadow:0 1px 3px #000; }
+  .cap { padding:5px 8px 7px; font-size:12px; color:#b9cec0; min-height:30px; }
+  .cap .who { color:#57ff8a; }
+  #overlay { position:fixed; inset:0; background:rgba(0,0,0,.93); display:none; z-index:20; flex-direction:column; align-items:center; justify-content:center; padding:16px; }
+  #overlay.show { display:flex; }
+  #ovName { color:#eaffef; font-size:15px; margin-bottom:10px; letter-spacing:.06em; }
+  #ovMedia video, #ovMedia img { max-width:96vw; max-height:76vh; border:1px solid #2e7d46; border-radius:6px; }
+  #ovCap { color:#b9cec0; font-size:13px; margin-top:10px; }
+  #ovClose { margin-top:14px; background:#123d20; color:#57ff8a; border:1px solid #2e7d46; border-radius:6px; padding:9px 26px; font-size:14px; cursor:pointer; }
+  footer { padding:10px 12px 18px; font-size:11px; color:#5f7263; }
+</style>
+</head>
+<body>
+<header>
+  <div class="ttl"><span class="rec"></span><h1>大翔 私生活監視カメラ</h1><span class="clock" id="clock">--:--:--</span></div>
+  <div class="status" id="status"></div>
+</header>
+<main class="grid" id="grid"></main>
+<footer>※ リアルタイム連動（JST・30分ごとに居場所と行動が変わります）</footer>
+
+<div id="overlay">
+  <div id="ovName"></div>
+  <div id="ovMedia"></div>
+  <div id="ovCap"></div>
+  <button id="ovClose">閉じる</button>
+</div>
+
+<script>
+const CAMS = [
+  { id:'CAM 01', name:'リビング',     room:'assets/room-living.jpg' },
+  { id:'CAM 02', name:'キッチン',     room:'assets/room-kitchen.jpg' },
+  { id:'CAM 03', name:'仕事部屋',     room:'assets/room-work.jpg' },
+  { id:'CAM 04', name:'寝室',         room:'assets/room-bed.jpg' },
+  { id:'CAM 05', name:'玄関',         room:'assets/room-entrance.jpg' },
+  { id:'CAM 06', name:'洗面・風呂場', room:'assets/room-wash.jpg' },
+];
+// 大翔: [camIndex, video, label]  30分きざみ48枠（index = 時*2 + (分>=30?1:0)）
+const H = [
+  [3,'vid-bednight','ベッドでスマホ'],       [3,'vid-bednight','ベッドで動画見てる'],
+  [3,'vid-sleep','寝てる'],                  [3,'vid-sleep','寝てる'],
+  [3,'vid-sleep','寝てる'],                  [3,'vid-sleep','寝返りうってる'],
+  [3,'vid-sleep','寝てる'],                  [3,'vid-sleep','寝てる'],
+  [3,'vid-sleep','寝てる'],                  [3,'vid-sleep','寝てる'],
+  [3,'vid-sleep','寝てる'],                  [3,'vid-sleep','寝てる'],
+  [3,'vid-sleep','寝起き'],                  [5,'vid-wash','洗面で顔洗ってる'],
+  [5,'vid-wash','洗面で歯磨き'],             [1,'vid-cooking','朝ごはん作ってる'],
+  [1,'vid-cooking','朝ごはん作ってる'],      [0,'vid-sofa','ソファで朝ごはん食べてる'],
+  [2,'vid-work','ゲーム配信中'],             [0,'vid-sofa','ソファで休憩コーラ'],
+  [2,'vid-work','ゲーム中'],                 [2,'vid-work','ゲームで対戦中'],
+  [2,'vid-work','振り返りでゲーム'],         [2,'vid-work','ゲームの続き'],
+  [0,'vid-aftershower','昼シャワー上がり'],  [0,'vid-sofa','ソファでゴロゴロ'],
+  [1,'vid-cooking','昼ごはん作り'],          [0,'vid-sofa','ソファで食べてる'],
+  [2,'vid-work','ゲームしてる'],             [2,'vid-work','ゲーム中'],
+  [0,'vid-sofa','ソファで昼寝'],             [0,'vid-sofa','ソファで昼寝'],
+  [0,'vid-sofa','ソファでだらけてる'],       [1,'vid-cooking','キッチンでおやつ探してる'],
+  [3,'vid-bednight','ベッドでごろごろ'],     [0,'vid-sofa','リビングでスマホ見てる'],
+  [1,'vid-cooking','夕ごはん作り'],          [1,'vid-cooking','皿洗い'],
+  [0,'vid-sofa','食後にソファ'],             [0,'vid-sofa','ソファで動画見てる'],
+  [0,'vid-aftershower','風呂上がりにリビング'], [5,'vid-wash','洗面で歯磨き'],
+  [0,'vid-sofa','リビングでだらけてる'],     [2,'vid-work','夜のゲーム配信'],
+  [3,'vid-bednight','ベッドでスマホ'],       [5,'vid-wash','風呂の身支度'],
+  [3,'vid-bednight','ベッドでスマホ'],       [3,'vid-bednight','眠くなってきた'],
+];
+// マロン: camIndex  30分きざみ48枠
+const M = [3,3,3,3,3,3,3,3,3,3, 3,0, 0,1, 1,0, 0,0, 0,0, 0,3, 0,1, 0,0, 3,0, 0,3, 0,0, 0,1, 4,0, 1,1, 0,0, 0,0, 0,0, 3,3, 3,3];
+const MVID = { 0:['vid-maron-living','マロンがいる'], 1:['vid-maron-kitchen','マロンがごはん待ち'], 3:['vid-maron-sleep','マロンも寝てる'], 4:['vid-maron-walk','マロンお散歩帰り'] };
+
+const grid = document.getElementById('grid');
+const statusEl = document.getElementById('status');
+let curSlot = -1;
+
+function jstNow(){
+  return new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tokyo'}));
+}
+function fmt(d){ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'); }
+function slotIdx(d){ return d.getHours()*2 + (d.getMinutes() >= 30 ? 1 : 0); }
+function slotRange(i){
+  const s = i*30, e = s+30;
+  const f = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  return f(s)+'〜'+f(e);
+}
+
+function render(){
+  const d = jstNow(), si = slotIdx(d);
+  curSlot = si;
+  const [hc, hv, hl] = H[si];
+  const mc = M[si];
+  const ni = (si+1)%48;
+  const [nc, , nl] = H[ni];
+  statusEl.innerHTML =
+    'いま（' + slotRange(si) + '）：<b>' + CAMS[hc].id + ' ' + CAMS[hc].name + '</b> で ' + hl +
+    ' ／ マロン：<b>' + CAMS[mc].id + ' ' + CAMS[mc].name + '</b>' +
+    '<br>つぎ（' + slotRange(ni) + '）：' + CAMS[nc].id + ' ' + CAMS[nc].name + ' で ' + nl;
+
+  grid.innerHTML = '';
+  CAMS.forEach((cam, i) => {
+    const tile = document.createElement('div');
+    let media = '', cap = '', live = false;
+    if (i === hc) {
+      live = true;
+      media = '<video src="assets/' + hv + '.mp4" poster="assets/' + hv + '.jpg" autoplay muted loop playsinline preload="auto"></video>';
+      cap = '<span class="who">大翔</span>：' + hl + (mc === i ? '（マロンもいる）' : '');
+      tile.dataset.vid = hv; tile.dataset.cap = '大翔：' + hl + (mc === i ? '（マロンもいる）' : '');
+    } else if (i === mc) {
+      live = true;
+      const [mv, ml] = MVID[i];
+      media = '<video src="assets/' + mv + '.mp4" poster="assets/' + mv + '.jpg" autoplay muted loop playsinline preload="auto"></video>';
+      cap = '<span class="who">マロン</span>：' + ml;
+      tile.dataset.vid = mv; tile.dataset.cap = 'マロン：' + ml;
+    } else {
+      media = '<img src="' + cam.room + '" alt="">';
+      cap = '無人';
+      tile.dataset.img = cam.room; tile.dataset.cap = '無人';
+    }
+    tile.className = 'tile' + (live ? ' live' : '');
+    tile.innerHTML =
+      '<div class="bar"><span class="name">' + cam.id + ' ' + cam.name + '</span>' +
+      '<span class="badge ' + (live ? 'on">● LIVE' : 'off">無人') + '</span></div>' +
+      '<div class="media">' + media + '<span class="ts"></span></div>' +
+      '<div class="cap">' + cap + '</div>';
+    tile.addEventListener('click', () => openOv(cam, tile.dataset));
+    grid.appendChild(tile);
+  });
+  tickClock();
+}
+
+function tickClock(){
+  const d = jstNow(), s = fmt(d);
+  document.getElementById('clock').textContent = s + ' JST';
+  document.querySelectorAll('.ts').forEach(el => el.textContent = s);
+  if (slotIdx(d) !== curSlot) render();
+}
+
+const ov = document.getElementById('overlay');
+function openOv(cam, ds){
+  document.getElementById('ovName').textContent = cam.id + ' ' + cam.name;
+  document.getElementById('ovCap').textContent = ds.cap || '';
+  document.getElementById('ovMedia').innerHTML = ds.vid
+    ? '<video src="assets/' + ds.vid + '.mp4" poster="assets/' + ds.vid + '.jpg" autoplay muted loop playsinline></video>'
+    : '<img src="' + ds.img + '" alt="">';
+  ov.classList.add('show');
+}
+document.getElementById('ovClose').addEventListener('click', () => {
+  ov.classList.remove('show');
+  document.getElementById('ovMedia').innerHTML = '';
+});
+ov.addEventListener('click', e => { if (e.target === ov) document.getElementById('ovClose').click(); });
+
+render();
+setInterval(tickClock, 1000);   // 時計は毎秒、30分枠の再判定も毎秒チェック（変化時のみ再描画）
+</script>
+</body>
+</html>
