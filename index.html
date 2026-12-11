@@ -9,6 +9,9 @@
   body { background:#050807; color:#d8e6dc; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
   header { padding:10px 12px; border-bottom:1px solid #1d2b21; background:#0a0f0b; position:sticky; top:0; z-index:5; }
   #sndBtn { margin-top:6px; background:#12241a; color:#7ee2a8; border:1px solid #1d2b21; border-radius:999px; padding:4px 14px; font-size:12px; }
+  #timebar { display:flex; gap:6px; overflow-x:auto; padding:8px 12px; background:#0a0f0b; border-bottom:1px solid #1d2b21; }
+  #timebar button { flex:0 0 auto; background:#0d1710; color:#9fb8a8; border:1px solid #1d2b21; border-radius:999px; padding:3px 10px; font-size:11px; }
+  #timebar button.sel { background:#12241a; color:#7ee2a8; border-color:#2c5c3e; }
   .ttl { display:flex; align-items:center; gap:8px; }
   .rec { width:10px; height:10px; border-radius:50%; background:#e33; animation:blink 1.2s infinite; }
   @keyframes blink { 0%,60%{opacity:1} 61%,100%{opacity:.25} }
@@ -56,6 +59,7 @@
   <div class="status" id="status"></div>
   <button id="sndBtn" type="button">音声 OFF</button>
 </header>
+<div id="timebar"><button id="liveBtn" type="button" class="sel">いま</button></div>
 <main class="grid" id="grid"></main>
 <footer>※ リアルタイム連動（JST・30分ごとに居場所と行動が変わります）</footer>
 
@@ -115,6 +119,7 @@ function maronVid(cam, si){
 const grid = document.getElementById('grid');
 const statusEl = document.getElementById('status');
 let curSlot = -1;
+let viewSlot = null;
 let soundOn = false;
 const playAttempts = new WeakMap();
 const sndBtn = document.getElementById('sndBtn');
@@ -187,14 +192,14 @@ function slotRange(i){
 }
 
 function render(){
-  const d = jstNow(), si = slotIdx(d);
-  curSlot = si;
+  const si = (viewSlot !== null ? viewSlot : slotIdx(jstNow()));
+  curSlot = slotIdx(jstNow());
   const [hc, hv, hl] = H[si];
   const mc = M[si];
   const ni = (si+1)%48;
   const [nc, , nl] = H[ni];
   statusEl.innerHTML =
-    'いま（' + slotRange(si) + '）：<b>' + CAMS[hc].id + ' ' + CAMS[hc].name + '</b> で ' + hl +
+    (viewSlot !== null ? 'みてる' : 'いま') + '（' + slotRange(si) + '）：<b>' + CAMS[hc].id + ' ' + CAMS[hc].name + '</b> で ' + hl +
     ' ／ マロン：<b>' + CAMS[mc].id + ' ' + CAMS[mc].name + '</b>' +
     '<br>つぎ（' + slotRange(ni) + '）：' + CAMS[nc].id + ' ' + CAMS[nc].name + ' で ' + nl;
 
@@ -235,7 +240,7 @@ function tickClock(){
   const d = jstNow(), s = fmt(d);
   document.getElementById('clock').textContent = s + ' JST';
   document.querySelectorAll('.ts').forEach(el => el.textContent = s);
-  if (slotIdx(d) !== curSlot) render();
+  if (viewSlot === null && slotIdx(d) !== curSlot) render();
 }
 
 const ov = document.getElementById('overlay');
@@ -260,6 +265,22 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pageshow', kickAllVideos);
 window.addEventListener('pointerdown', kickAllVideos, { passive:true });
 window.addEventListener('touchstart', kickAllVideos, { passive:true });
+
+const timebar = document.getElementById('timebar');
+const liveBtn = document.getElementById('liveBtn');
+function markSel(){
+  liveBtn.classList.toggle('sel', viewSlot === null);
+  timebar.querySelectorAll('button[data-s]').forEach(b => b.classList.toggle('sel', viewSlot === +b.dataset.s));
+}
+liveBtn.addEventListener('click', () => { viewSlot = null; markSel(); render(); });
+for (let i = 0; i < 48; i++){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = slotRange(i).split('〜')[0];
+  b.dataset.s = i;
+  b.addEventListener('click', () => { viewSlot = i; markSel(); render(); });
+  timebar.appendChild(b);
+}
 
 render();
 setInterval(tickClock, 1000);   // 時計は毎秒、30分枠の再判定も毎秒チェック（変化時のみ再描画）
