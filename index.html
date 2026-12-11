@@ -8,6 +8,7 @@
   * { margin:0; padding:0; box-sizing:border-box; }
   body { background:#050807; color:#d8e6dc; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
   header { padding:10px 12px; border-bottom:1px solid #1d2b21; background:#0a0f0b; position:sticky; top:0; z-index:5; }
+  #sndBtn { margin-top:6px; background:#12241a; color:#7ee2a8; border:1px solid #1d2b21; border-radius:999px; padding:4px 14px; font-size:12px; }
   .ttl { display:flex; align-items:center; gap:8px; }
   .rec { width:10px; height:10px; border-radius:50%; background:#e33; animation:blink 1.2s infinite; }
   @keyframes blink { 0%,60%{opacity:1} 61%,100%{opacity:.25} }
@@ -53,6 +54,7 @@
 <header>
   <div class="ttl"><span class="rec"></span><h1>大翔 私生活監視カメラ</h1><span class="clock" id="clock">--:--:--</span></div>
   <div class="status" id="status"></div>
+  <button id="sndBtn" type="button">音声 OFF</button>
 </header>
 <main class="grid" id="grid"></main>
 <footer>※ リアルタイム連動（JST・30分ごとに居場所と行動が変わります）</footer>
@@ -113,15 +115,28 @@ function maronVid(cam, si){
 const grid = document.getElementById('grid');
 const statusEl = document.getElementById('status');
 let curSlot = -1;
+let soundOn = false;
 const playAttempts = new WeakMap();
+const sndBtn = document.getElementById('sndBtn');
+sndBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  sndBtn.textContent = soundOn ? '音声 ON' : '音声 OFF';
+  document.querySelectorAll('video').forEach(v => {
+    v.muted = !soundOn;
+    v.defaultMuted = !soundOn;
+    if (soundOn) { v.removeAttribute('muted'); v.volume = 1; v.play().catch(() => {}); }
+    else { v.setAttribute('muted', ''); }
+  });
+});
 
 function attemptPlay(video, attempt = 0){
   if (!video || !video.isConnected) return;
   video.controls = false;
   video.removeAttribute('controls');
-  video.muted = true;
-  video.defaultMuted = true;
-  video.setAttribute('muted', '');
+  video.muted = !soundOn;
+  video.defaultMuted = !soundOn;
+  if (soundOn) { video.removeAttribute('muted'); video.volume = 1; }
+  else { video.setAttribute('muted', ''); }
   video.playsInline = true;
   video.setAttribute('playsinline', '');
   video.setAttribute('webkit-playsinline', '');
