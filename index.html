@@ -112,7 +112,7 @@ const M = [3,3,3,3,3,3,3,3,3,3,3,0,0,1,1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1,0
 // マロン単独タイルで使える動画は「大翔が映っていない」と目視監査済みのものだけ。
 // 大翔が映っていたマロン用素材（抱っこ・撫でている・散歩の3本）は使用禁止とし、assetsからも削除済み。
 // そのためマロンが大翔と別室になる枠は CAM01 / CAM02 のみにし、CAM04 は大翔と同室の枠だけに置く。
-const MVID = { 0:[['vid-maron-living','マロンがいる'],['vid-maron-play','マロンがボールで遊んでる']], 1:[['vid-maron-kitchen','マロンがごはん待ち']], 4:[['vid-maron-entry','マロンが玄関でおすわり']] };
+const MVID = { 0:[['vid-maron-living','マロンがいる'],['vid-maron-play','マロンがボールで遊んでる'],['vid-maron-toy','マロンがおもちゃくわえてる']], 1:[['vid-maron-kitchen','マロンがごはん待ち']], 3:[['vid-maron-bed','マロンがベッド脇で寝てる']], 4:[['vid-maron-entry','マロンが玄関でおすわり']] };
 function maronVid(cam, si){
   const v = MVID[cam];
   if(!v) return null;
